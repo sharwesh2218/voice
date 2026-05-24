@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="OutboundAI — AI-powered outbound voice calling platform dashboard. Manage campaigns, calls, appointments, and CRM from one place.">
+<title>OutboundAI — Voice Platform Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* ===== CSS RESET & BASE ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#0a0e1a;--bg-secondary:#111827;--bg-card:rgba(17,24,39,0.6);
+  --border-glass:rgba(255,255,255,0.08);--border-glass-hover:rgba(255,255,255,0.15);
+  --text-primary:#f1f5f9;--text-secondary:#94a3b8;--text-muted:#64748b;
+  --accent-blue:#3b82f6;--accent-purple:#8b5cf6;--accent-gradient:linear-gradient(135deg,#3b82f6,#8b5cf6);
+  --accent-gradient-h:linear-gradient(135deg,#60a5fa,#a78bfa);
+  --success:#22c55e;--warning:#f59e0b;--error:#ef4444;--info:#06b6d4;
+  --sidebar-w:260px;--radius:16px;--radius-sm:10px;--radius-xs:6px;
+  --shadow-card:0 8px 32px rgba(0,0,0,0.3);--shadow-glow:0 0 30px rgba(59,130,246,0.15);
+  --transition:all 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+html{font-size:14px;scroll-behavior:smooth}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg-primary);color:var(--text-primary);min-height:100vh;overflow-x:hidden;line-height:1.6}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.2)}
+
+/* ===== BACKGROUND BLOBS ===== */
+body::before,body::after{content:'';position:fixed;border-radius:50%;filter:blur(120px);opacity:0.15;pointer-events:none;z-index:0}
+body::before{width:600px;height:600px;background:#3b82f6;top:-200px;left:-100px}
+body::after{width:500px;height:500px;background:#8b5cf6;bottom:-150px;right:-100px}
+
+/* ===== LAYOUT ===== */
+.app-layout{display:flex;min-height:100vh;position:relative;z-index:1}
+
+/* ===== SIDEBAR ===== */
+.sidebar{width:var(--sidebar-w);background:rgba(17,24,39,0.7);backdrop-filter:blur(20px);border-right:1px solid var(--border-glass);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;transition:var(--transition)}
+.sidebar-header{padding:24px 20px;border-bottom:1px solid var(--border-glass)}
+.sidebar-logo{display:flex;align-items:center;gap:12px;text-decoration:none}
+.sidebar-logo .logo-icon{width:40px;height:40px;border-radius:12px;background:var(--accent-gradient);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 4px 15px rgba(59,130,246,0.3)}
+.sidebar-logo .logo-text{font-size:1.25rem;font-weight:700;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-0.5px}
+.sidebar-logo .logo-sub{font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:2px}
+
+.sidebar-nav{flex:1;padding:12px 10px;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:var(--radius-sm);color:var(--text-secondary);cursor:pointer;transition:var(--transition);font-size:0.9rem;font-weight:500;margin-bottom:2px;position:relative;user-select:none}
+.nav-item:hover{color:var(--text-primary);background:rgba(255,255,255,0.05)}
+.nav-item.active{color:#fff;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.2)}
+.nav-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:60%;background:var(--accent-gradient);border-radius:0 3px 3px 0}
+.nav-icon{font-size:1.15rem;width:24px;text-align:center;flex-shrink:0}
+
+.sidebar-footer{padding:16px 20px;border-top:1px solid var(--border-glass)}
+.sidebar-footer .status{display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--text-muted)}
+.sidebar-footer .status-dot{width:8px;height:8px;border-radius:50%;background:var(--success);animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* ===== MOBILE TOGGLE ===== */
+.mobile-toggle{display:none;position:fixed;top:16px;left:16px;z-index:200;width:44px;height:44px;border-radius:12px;background:rgba(17,24,39,0.8);backdrop-filter:blur(10px);border:1px solid var(--border-glass);color:var(--text-primary);font-size:1.3rem;cursor:pointer;align-items:center;justify-content:center;transition:var(--transition)}
+.mobile-toggle:hover{background:rgba(59,130,246,0.2)}
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:90}
+
+/* ===== MAIN CONTENT ===== */
+.main-content{flex:1;margin-left:var(--sidebar-w);padding:28px 32px;position:relative;z-index:1}
+.page-header{margin-bottom:28px}
+.page-header h1{font-size:1.8rem;font-weight:700;letter-spacing:-0.5px;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.page-header p{color:var(--text-muted);font-size:0.9rem;margin-top:4px}
+
+/* ===== TAB SECTIONS ===== */
+.tab-section{display:none;animation:fadeUp 0.4s ease}
+.tab-section.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== GLASS CARD ===== */
+.glass-card{background:var(--bg-card);backdrop-filter:blur(12px);border:1px solid var(--border-glass);border-radius:var(--radius);padding:24px;transition:var(--transition);box-shadow:var(--shadow-card)}
+.glass-card:hover{border-color:var(--border-glass-hover);box-shadow:var(--shadow-card),var(--shadow-glow)}
+.glass-card h2,.glass-card h3{font-weight:600;margin-bottom:16px}
+
+/* ===== STAT CARDS ===== */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;margin-bottom:28px}
+.stat-card{background:var(--bg-card);backdrop-filter:blur(12px);border:1px solid var(--border-glass);border-radius:var(--radius);padding:24px;transition:var(--transition);position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent-gradient);opacity:0;transition:var(--transition)}
+.stat-card:hover{border-color:var(--border-glass-hover);transform:translateY(-2px);box-shadow:var(--shadow-card),var(--shadow-glow)}
+.stat-card:hover::before{opacity:1}
+.stat-card .stat-icon{font-size:2rem;margin-bottom:12px;display:inline-block}
+.stat-card .stat-label{font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px;font-weight:600}
+.stat-card .stat-value{font-size:2rem;font-weight:800;margin-top:4px;letter-spacing:-1px}
+.stat-card:nth-child(1) .stat-value{color:#60a5fa}
+.stat-card:nth-child(2) .stat-value{color:#34d399}
+.stat-card:nth-child(3) .stat-value{color:#a78bfa}
+.stat-card:nth-child(4) .stat-value{color:#fbbf24}
+
+/* ===== CHARTS ===== */
+.charts-grid{display:grid;grid-template-columns:2fr 1fr;gap:20px}
+.chart-container{position:relative;height:320px}
+.chart-container canvas{width:100%!important;height:100%!important}
+
+/* ===== FORMS ===== */
+.form-group{margin-bottom:18px}
+.form-group label{display:block;font-size:0.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:6px;letter-spacing:0.3px}
+.form-input,.form-select,.form-textarea{width:100%;padding:12px 16px;background:rgba(255,255,255,0.04);border:1px solid var(--border-glass);border-radius:var(--radius-sm);color:var(--text-primary);font-family:'Inter',sans-serif;font-size:0.9rem;transition:var(--transition);outline:none}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent-blue);box-shadow:0 0 0 3px rgba(59,130,246,0.15)}
+.form-input::placeholder,.form-textarea::placeholder{color:var(--text-muted)}
+.form-textarea{resize:vertical;min-height:120px;line-height:1.6}
+.form-select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.form-select option{background:var(--bg-secondary);color:var(--text-primary)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-hint{font-size:0.78rem;color:var(--text-muted);margin-top:4px}
+
+/* ===== BUTTONS ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 22px;border-radius:var(--radius-sm);font-family:'Inter',sans-serif;font-size:0.88rem;font-weight:600;cursor:pointer;border:none;transition:var(--transition);user-select:none;white-space:nowrap}
+.btn-primary{background:var(--accent-gradient);color:#fff;box-shadow:0 4px 15px rgba(59,130,246,0.3)}
+.btn-primary:hover{box-shadow:0 6px 25px rgba(59,130,246,0.4);transform:translateY(-1px)}
+.btn-primary:active{transform:translateY(0)}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.btn-secondary{background:rgba(255,255,255,0.06);color:var(--text-primary);border:1px solid var(--border-glass)}
+.btn-secondary:hover{background:rgba(255,255,255,0.1);border-color:var(--border-glass-hover)}
+.btn-danger{background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.2)}
+.btn-danger:hover{background:rgba(239,68,68,0.25)}
+.btn-success{background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.2)}
+.btn-success:hover{background:rgba(34,197,94,0.25)}
+.btn-warning{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.2)}
+.btn-warning:hover{background:rgba(245,158,11,0.25)}
+.btn-sm{padding:7px 14px;font-size:0.8rem;border-radius:var(--radius-xs)}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ===== TABLES ===== */
+.table-wrapper{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border-glass)}
+table{width:100%;border-collapse:collapse}
+thead{background:rgba(255,255,255,0.03)}
+th{padding:14px 16px;text-align:left;font-size:0.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border-glass)}
+td{padding:13px 16px;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.88rem;color:var(--text-secondary);vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,0.02)}
+tr:last-child td{border-bottom:none}
+
+/* ===== BADGES ===== */
+.badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:20px;font-size:0.75rem;font-weight:600;letter-spacing:0.3px}
+.badge-success{background:rgba(34,197,94,0.15);color:#4ade80}
+.badge-warning{background:rgba(245,158,11,0.15);color:#fbbf24}
+.badge-error{background:rgba(239,68,68,0.15);color:#f87171}
+.badge-info{background:rgba(6,182,212,0.15);color:#22d3ee}
+.badge-default{background:rgba(59,130,246,0.15);color:#60a5fa}
+.badge-muted{background:rgba(100,116,139,0.15);color:#94a3b8}
+
+/* ===== TOAST ===== */
+.toast-container{position:fixed;top:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:10px}
+.toast{padding:14px 20px;border-radius:var(--radius-sm);backdrop-filter:blur(12px);border:1px solid var(--border-glass);font-size:0.88rem;font-weight:500;animation:toastIn 0.4s ease,toastOut 0.4s ease 3.6s forwards;max-width:400px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-card)}
+.toast-success{background:rgba(34,197,94,0.15);color:#4ade80;border-color:rgba(34,197,94,0.2)}
+.toast-error{background:rgba(239,68,68,0.15);color:#f87171;border-color:rgba(239,68,68,0.2)}
+.toast-info{background:rgba(59,130,246,0.15);color:#60a5fa;border-color:rgba(59,130,246,0.2)}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateX(40px)}}
+
+/* ===== MODAL ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:500;display:none;align-items:center;justify-content:center;animation:fadeIn 0.2s ease}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg-secondary);border:1px solid var(--border-glass);border-radius:var(--radius);padding:32px;width:90%;max-width:600px;max-height:85vh;overflow-y:auto;box-shadow:var(--shadow-card);animation:scaleIn 0.3s ease}
+.modal h2{font-size:1.3rem;margin-bottom:20px;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.modal-close{position:absolute;top:16px;right:16px;background:none;border:none;color:var(--text-muted);font-size:1.4rem;cursor:pointer}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes scaleIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+
+/* ===== FILE UPLOAD ===== */
+.file-drop{border:2px dashed rgba(255,255,255,0.1);border-radius:var(--radius);padding:48px 24px;text-align:center;cursor:pointer;transition:var(--transition);background:rgba(255,255,255,0.02)}
+.file-drop:hover,.file-drop.dragover{border-color:var(--accent-blue);background:rgba(59,130,246,0.05)}
+.file-drop .drop-icon{font-size:3rem;margin-bottom:12px;display:block}
+.file-drop .drop-text{color:var(--text-muted);font-size:0.9rem}
+.file-drop .drop-highlight{color:var(--accent-blue);font-weight:600}
+
+/* ===== PAGINATION ===== */
+.pagination{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:20px}
+.pagination .page-info{color:var(--text-muted);font-size:0.85rem}
+
+/* ===== TOGGLE SWITCH ===== */
+.toggle-wrapper{display:flex;align-items:center;gap:10px}
+.toggle{position:relative;width:44px;height:24px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle .slider{position:absolute;inset:0;background:rgba(255,255,255,0.1);border-radius:24px;transition:var(--transition)}
+.toggle .slider::before{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;left:3px;top:3px;transition:var(--transition)}
+.toggle input:checked+.slider{background:var(--accent-blue)}
+.toggle input:checked+.slider::before{transform:translateX(20px)}
+
+/* ===== CHECKBOX GROUP ===== */
+.checkbox-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.checkbox-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--radius-xs);background:rgba(255,255,255,0.03);border:1px solid var(--border-glass);cursor:pointer;transition:var(--transition);font-size:0.85rem}
+.checkbox-item:hover{background:rgba(255,255,255,0.06)}
+.checkbox-item input[type="checkbox"]{accent-color:var(--accent-blue);width:16px;height:16px;cursor:pointer}
+
+/* ===== SETTINGS SECTIONS ===== */
+.settings-group{margin-bottom:28px}
+.settings-group-title{font-size:1.05rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px;color:var(--text-primary)}
+.setting-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.setting-row label{width:180px;font-size:0.85rem;color:var(--text-secondary);flex-shrink:0}
+.setting-row .form-input{flex:1;min-width:200px}
+.setting-badge{margin-left:8px}
+
+/* ===== LOG VIEWER ===== */
+.log-entry{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,0.04);font-family:'Consolas','Courier New',monospace;font-size:0.82rem;display:flex;gap:12px;align-items:flex-start;line-height:1.5}
+.log-entry:hover{background:rgba(255,255,255,0.02)}
+.log-time{color:var(--text-muted);white-space:nowrap;flex-shrink:0}
+.log-source{color:var(--accent-blue);min-width:80px;flex-shrink:0}
+.log-message{color:var(--text-secondary);word-break:break-all;flex:1}
+
+/* ===== CRM EXPAND ===== */
+.crm-expand{background:rgba(255,255,255,0.02);border-top:1px solid var(--border-glass);padding:16px;animation:fadeUp 0.3s ease}
+
+/* ===== LOADING SPINNER ===== */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.2);border-top-color:#fff;border-radius:50%;animation:spin 0.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-overlay{display:flex;align-items:center;justify-content:center;padding:60px;color:var(--text-muted);font-size:0.9rem;gap:10px}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:1024px){
+  .charts-grid{grid-template-columns:1fr}
+  .form-row{grid-template-columns:1fr}
+}
+@media(max-width:768px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-overlay.show{display:block}
+  .mobile-toggle{display:flex}
+  .main-content{margin-left:0;padding:20px 16px;padding-top:70px}
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .setting-row{flex-direction:column;align-items:flex-start}
+  .setting-row label{width:auto}
+}
+@media(max-width:480px){
+  .stats-grid{grid-template-columns:1fr}
+  html{font-size:13px}
+}
+</style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Mobile Toggle -->
+<button class="mobile-toggle" id="mobileToggle" onclick="toggleSidebar()">☰</button>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<div class="app-layout">
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <a class="sidebar-logo" href="#">
+        <div class="logo-icon">🚀</div>
+        <div>
+          <div class="logo-text">OutboundAI</div>
+          <div class="logo-sub">Voice Platform</div>
+        </div>
+      </a>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-tab="dashboard" onclick="loadTab('dashboard')">
+        <span class="nav-icon">📊</span>Dashboard
+      </div>
+      <div class="nav-item" data-tab="single-call" onclick="loadTab('single-call')">
+        <span class="nav-icon">📞</span>Single Call
+      </div>
+      <div class="nav-item" data-tab="batch-call" onclick="loadTab('batch-call')">
+        <span class="nav-icon">📋</span>Batch Call
+      </div>
+      <div class="nav-item" data-tab="campaigns" onclick="loadTab('campaigns')">
+        <span class="nav-icon">🎯</span>Campaigns
+      </div>
+      <div class="nav-item" data-tab="ai-prompt" onclick="loadTab('ai-prompt')">
+        <span class="nav-icon">✏️</span>AI Prompt
+      </div>
+      <div class="nav-item" data-tab="appointments" onclick="loadTab('appointments')">
+        <span class="nav-icon">📅</span>Appointments
+      </div>
+      <div class="nav-item" data-tab="call-logs" onclick="loadTab('call-logs')">
+        <span class="nav-icon">📝</span>Call Logs
+      </div>
+      <div class="nav-item" data-tab="crm" onclick="loadTab('crm')">
+        <span class="nav-icon">👥</span>CRM
+      </div>
+      <div class="nav-item" data-tab="agent-profiles" onclick="loadTab('agent-profiles')">
+        <span class="nav-icon">🤖</span>Agent Profiles
+      </div>
+      <div class="nav-item" data-tab="settings" onclick="loadTab('settings')">
+        <span class="nav-icon">⚙️</span>Settings
+      </div>
+      <div class="nav-item" data-tab="live-logs" onclick="loadTab('live-logs')">
+        <span class="nav-icon">📜</span>Live Logs
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="status">
+        <span class="status-dot"></span>
+        System Online
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="main-content">
+
+    <!-- ============================== -->
+    <!-- TAB: DASHBOARD                 -->
+    <!-- ============================== -->
+    <section class="tab-section active" id="tab-dashboard">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Real-time overview of your outbound calling operations</p>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-icon">📞</span>
+          <div class="stat-label">Total Calls</div>
+          <div class="stat-value" id="statTotalCalls">—</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">✅</span>
+          <div class="stat-label">Booked</div>
+          <div class="stat-value" id="statBooked">—</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">📈</span>
+          <div class="stat-label">Booking Rate</div>
+          <div class="stat-value" id="statBookingRate">—</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">⏱️</span>
+          <div class="stat-label">Avg Duration</div>
+          <div class="stat-value" id="statAvgDuration">—</div>
+        </div>
+      </div>
+      <div class="charts-grid">
+        <div class="glass-card">
+          <h3>Calls Timeline</h3>
+          <div class="chart-container"><canvas id="chartTimeline"></canvas></div>
+        </div>
+        <div class="glass-card">
+          <h3>Call Outcomes</h3>
+          <div class="chart-container"><canvas id="chartOutcomes"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: SINGLE CALL               -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-single-call">
+      <div class="page-header">
+        <h1>Single Call</h1>
+        <p>Dispatch an AI voice call to a single number</p>
+      </div>
+      <div class="glass-card" style="max-width:640px">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="scPhone">Phone Number</label>
+            <input class="form-input" id="scPhone" type="tel" placeholder="+1 (555) 123-4567">
+          </div>
+          <div class="form-group">
+            <label for="scLead">Lead Name</label>
+            <input class="form-input" id="scLead" type="text" placeholder="John Doe">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="scBusiness">Business Name</label>
+            <input class="form-input" id="scBusiness" type="text" placeholder="Acme Corp">
+          </div>
+          <div class="form-group">
+            <label for="scService">Service Type</label>
+            <input class="form-input" id="scService" type="text" placeholder="Dental Cleaning">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="scProfile">Agent Profile</label>
+          <select class="form-select" id="scProfile"><option value="">Loading profiles…</option></select>
+        </div>
+        <div class="form-group">
+          <label for="scPrompt">System Prompt Override (optional)</label>
+          <textarea class="form-textarea" id="scPrompt" rows="4" placeholder="Leave blank to use the default system prompt…"></textarea>
+        </div>
+        <button class="btn btn-primary" id="scDialBtn" onclick="dispatchSingleCall()">
+          <span id="scDialText">📞 Dial Now</span>
+          <span id="scDialSpinner" class="spinner" style="display:none"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: BATCH CALL                -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-batch-call">
+      <div class="page-header">
+        <h1>Batch Call</h1>
+        <p>Upload a CSV to dispatch calls to multiple numbers</p>
+      </div>
+      <div class="glass-card" style="max-width:700px">
+        <div class="file-drop" id="batchDrop" onclick="document.getElementById('batchFile').click()">
+          <span class="drop-icon">📁</span>
+          <div class="drop-text">
+            <span class="drop-highlight">Click to upload</span> or drag & drop your CSV file
+          </div>
+          <div class="drop-text" style="margin-top:6px;font-size:0.8rem">Expects columns: phone_number, lead_name, business_name, service_type</div>
+        </div>
+        <input type="file" id="batchFile" accept=".csv" style="display:none" onchange="handleBatchFile(this)">
+        <div id="batchFileName" style="margin-top:12px;color:var(--text-muted);font-size:0.85rem"></div>
+        <div class="form-group" style="margin-top:18px">
+          <label for="batchDelay">Delay Between Calls (seconds)</label>
+          <input class="form-input" id="batchDelay" type="number" value="5" min="0" style="max-width:200px">
+        </div>
+        <button class="btn btn-primary" id="batchUploadBtn" onclick="dispatchBatchCall()">
+          🚀 Upload & Dispatch
+        </button>
+        <div id="batchResults" style="margin-top:24px"></div>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: CAMPAIGNS                 -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-campaigns">
+      <div class="page-header">
+        <h1>Campaigns</h1>
+        <p>Create, manage, and run automated calling campaigns</p>
+      </div>
+      <div style="margin-bottom:20px">
+        <button class="btn btn-primary" onclick="showCampaignModal()">➕ Create Campaign</button>
+      </div>
+      <div class="glass-card" style="padding:0">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Status</th><th>Schedule</th><th>Contacts</th><th>Last Run</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="campaignsTableBody">
+              <tr><td colspan="6" class="loading-overlay"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Campaign Modal -->
+    <div class="modal-overlay" id="campaignModal">
+      <div class="modal" style="position:relative">
+        <button class="modal-close" onclick="hideCampaignModal()">✕</button>
+        <h2 id="campaignModalTitle">Create Campaign</h2>
+        <input type="hidden" id="campEditId">
+        <div class="form-group">
+          <label for="campName">Campaign Name</label>
+          <input class="form-input" id="campName" placeholder="Q1 Outreach">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="campScheduleType">Schedule Type</label>
+            <select class="form-select" id="campScheduleType">
+              <option value="once">Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="campScheduleTime">Schedule Time</label>
+            <input class="form-input" id="campScheduleTime" type="time" value="09:00">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="campDelay">Delay Between Calls (s)</label>
+          <input class="form-input" id="campDelay" type="number" value="5" min="0" style="max-width:200px">
+        </div>
+        <div class="form-group">
+          <label for="campProfile">Agent Profile</label>
+          <select class="form-select" id="campProfile"><option value="">Default</option></select>
+        </div>
+        <div class="form-group">
+          <label for="campContacts">Contacts (JSON Array)</label>
+          <textarea class="form-textarea" id="campContacts" rows="5" placeholder='[{"phone_number":"+15551234567","lead_name":"John","business_name":"Acme","service_type":"Cleaning"}]'></textarea>
+          <div class="form-hint">Paste a JSON array of contact objects</div>
+        </div>
+        <div class="form-group">
+          <label for="campPrompt">System Prompt (optional)</label>
+          <textarea class="form-textarea" id="campPrompt" rows="3" placeholder="Custom prompt for this campaign…"></textarea>
+        </div>
+        <div class="btn-group" style="margin-top:20px">
+          <button class="btn btn-primary" onclick="saveCampaign()">💾 Save Campaign</button>
+          <button class="btn btn-secondary" onclick="hideCampaignModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== -->
+    <!-- TAB: AI PROMPT                 -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-ai-prompt">
+      <div class="page-header">
+        <h1>AI Prompt Editor</h1>
+        <p>Configure the system prompt used by the AI voice agent</p>
+      </div>
+      <div class="glass-card" style="max-width:800px">
+        <div class="form-group">
+          <label for="promptEditor">System Prompt</label>
+          <textarea class="form-textarea" id="promptEditor" rows="18" placeholder="Loading prompt…"></textarea>
+        </div>
+        <div class="form-hint" style="margin-bottom:16px">
+          Available template variables: <code style="color:var(--accent-blue);background:rgba(59,130,246,0.1);padding:2px 6px;border-radius:4px">{lead_name}</code> 
+          <code style="color:var(--accent-blue);background:rgba(59,130,246,0.1);padding:2px 6px;border-radius:4px">{business_name}</code> 
+          <code style="color:var(--accent-blue);background:rgba(59,130,246,0.1);padding:2px 6px;border-radius:4px">{service_type}</code>
+        </div>
+        <button class="btn btn-primary" onclick="savePrompt()">💾 Save Prompt</button>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: APPOINTMENTS              -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-appointments">
+      <div class="page-header">
+        <h1>Appointments</h1>
+        <p>View and manage booked appointments</p>
+      </div>
+      <div class="glass-card" style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <div class="form-group" style="margin:0">
+          <label for="apptDateFilter" style="margin-bottom:4px">Filter by Date</label>
+          <input class="form-input" id="apptDateFilter" type="date" style="width:200px" onchange="loadAppointments()">
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('apptDateFilter').value='';loadAppointments()">Clear Filter</button>
+      </div>
+      <div class="glass-card" style="padding:0">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Phone</th><th>Date</th><th>Time</th><th>Service</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="apptTableBody">
+              <tr><td colspan="7" class="loading-overlay"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: CALL LOGS                 -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-call-logs">
+      <div class="page-header">
+        <h1>Call Logs</h1>
+        <p>Detailed log of all outbound calls</p>
+      </div>
+      <div class="glass-card" style="padding:0">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Phone</th><th>Lead</th><th>Outcome</th><th>Reason</th><th>Duration</th><th>Time</th><th>Recording</th><th>Notes</th></tr>
+            </thead>
+            <tbody id="callLogsTableBody">
+              <tr><td colspan="8" class="loading-overlay"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="pagination" id="callLogsPagination"></div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: CRM                       -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-crm">
+      <div class="page-header">
+        <h1>CRM</h1>
+        <p>Contacts database with call history and AI memory</p>
+      </div>
+      <div class="glass-card" style="padding:0">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Phone</th><th>Name</th><th>Total Calls</th><th>Booked</th><th>Last Outcome</th><th>Details</th></tr>
+            </thead>
+            <tbody id="crmTableBody">
+              <tr><td colspan="6" class="loading-overlay"><span class="spinner"></span> Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: AGENT PROFILES            -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-agent-profiles">
+      <div class="page-header">
+        <h1>Agent Profiles</h1>
+        <p>Create and manage AI voice agent configurations</p>
+      </div>
+      <div style="margin-bottom:20px">
+        <button class="btn btn-primary" onclick="showProfileModal()">➕ New Profile</button>
+      </div>
+      <div id="profilesGrid" class="stats-grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+        <div class="loading-overlay"><span class="spinner"></span> Loading profiles…</div>
+      </div>
+    </section>
+
+    <!-- Profile Modal -->
+    <div class="modal-overlay" id="profileModal">
+      <div class="modal" style="position:relative">
+        <button class="modal-close" onclick="hideProfileModal()">✕</button>
+        <h2 id="profileModalTitle">Create Agent Profile</h2>
+        <input type="hidden" id="profEditId">
+        <div class="form-group">
+          <label for="profName">Profile Name</label>
+          <input class="form-input" id="profName" placeholder="Friendly Receptionist">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="profVoice">Voice</label>
+            <select class="form-select" id="profVoice">
+              <option value="Aoede">Aoede</option>
+              <option value="Charon">Charon</option>
+              <option value="Fenrir">Fenrir</option>
+              <option value="Kore">Kore</option>
+              <option value="Puck" selected>Puck</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="profModel">Model</label>
+            <input class="form-input" id="profModel" placeholder="gemini-2.0-flash-live" value="gemini-2.0-flash-live">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="profPrompt">System Prompt</label>
+          <textarea class="form-textarea" id="profPrompt" rows="5" placeholder="You are a friendly AI voice agent…"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Enabled Tools</label>
+          <div class="checkbox-grid" id="profToolsGrid">
+            <label class="checkbox-item"><input type="checkbox" value="check_availability" checked> check_availability</label>
+            <label class="checkbox-item"><input type="checkbox" value="book_appointment" checked> book_appointment</label>
+            <label class="checkbox-item"><input type="checkbox" value="end_call" checked> end_call</label>
+            <label class="checkbox-item"><input type="checkbox" value="transfer_to_human"> transfer_to_human</label>
+            <label class="checkbox-item"><input type="checkbox" value="send_sms_confirmation"> send_sms_confirmation</label>
+            <label class="checkbox-item"><input type="checkbox" value="lookup_contact"> lookup_contact</label>
+            <label class="checkbox-item"><input type="checkbox" value="remember_details"> remember_details</label>
+            <label class="checkbox-item"><input type="checkbox" value="book_calcom"> book_calcom</label>
+            <label class="checkbox-item"><input type="checkbox" value="cancel_calcom"> cancel_calcom</label>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="toggle-wrapper">
+            <label class="toggle">
+              <input type="checkbox" id="profDefault">
+              <span class="slider"></span>
+            </label>
+            <span style="font-size:0.9rem;color:var(--text-secondary)">Set as Default Profile</span>
+          </div>
+        </div>
+        <div class="btn-group" style="margin-top:20px">
+          <button class="btn btn-primary" onclick="saveProfile()">💾 Save Profile</button>
+          <button class="btn btn-secondary" onclick="hideProfileModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== -->
+    <!-- TAB: SETTINGS                  -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-settings">
+      <div class="page-header">
+        <h1>Settings</h1>
+        <p>Manage API keys and service configurations (BYOK)</p>
+      </div>
+      <div class="glass-card" id="settingsContainer">
+        <div class="loading-overlay"><span class="spinner"></span> Loading settings…</div>
+      </div>
+      <div style="margin-top:20px">
+        <button class="btn btn-primary" onclick="saveSettings()">💾 Save All Settings</button>
+      </div>
+    </section>
+
+    <!-- ============================== -->
+    <!-- TAB: LIVE LOGS                 -->
+    <!-- ============================== -->
+    <section class="tab-section" id="tab-live-logs">
+      <div class="page-header">
+        <h1>Live Logs</h1>
+        <p>Real-time application logs (auto-refresh every 5s)</p>
+      </div>
+      <div class="glass-card" style="margin-bottom:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="form-group" style="margin:0">
+          <select class="form-select" id="logLevelFilter" onchange="loadLiveLogs()" style="width:140px">
+            <option value="">All Levels</option>
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="error">Error</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <input class="form-input" id="logSourceFilter" placeholder="Source filter…" style="width:180px" onchange="loadLiveLogs()">
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="clearLogs()">🗑️ Clear All</button>
+      </div>
+      <div class="glass-card" style="padding:0;max-height:600px;overflow-y:auto" id="liveLogsContainer">
+        <div class="loading-overlay"><span class="spinner"></span> Loading logs…</div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   OutboundAI Dashboard — Complete SPA Controller
+   ============================================================ */
+
+// ===== STATE =====
+let currentTab = 'dashboard';
+let callLogsPage = 1;
+const callLogsLimit = 15;
+let timelineChart = null;
+let outcomesChart = null;
+let liveLogsInterval = null;
+let profilesCache = [];
+let batchFileRef = null;
+
+// ===== UTILITIES =====
+function showToast(message, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  t.innerHTML = `${icons[type] || 'ℹ️'} ${message}`;
+  c.appendChild(t);
+  setTimeout(() => { if (t.parentNode) t.remove(); }, 4000);
+}
+
+async function apiFetch(url, options = {}) {
+  try {
+    const resp = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options
+    });
+    if (!resp.ok) {
+      const err = await resp.text();
+      throw new Error(err || `HTTP ${resp.status}`);
+    }
+    const ct = resp.headers.get('content-type') || '';
+    return ct.includes('json') ? await resp.json() : await resp.text();
+  } catch (e) {
+    showToast(e.message, 'error');
+    throw e;
+  }
+}
+
+function formatDuration(seconds) {
+  if (!seconds && seconds !== 0) return '—';
+  const m = Math.floor(seconds / 60);
+  const s = Math.round(seconds % 60);
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '—';
+  try {
+    return new Date(dateStr).toLocaleString();
+  } catch { return dateStr; }
+}
+
+function outcomeBadge(outcome) {
+  if (!outcome) return '<span class="badge badge-muted">—</span>';
+  const o = outcome.toLowerCase();
+  if (o.includes('book') || o.includes('success') || o === 'booked') return `<span class="badge badge-success">${outcome}</span>`;
+  if (o.includes('no_answer') || o.includes('busy') || o.includes('voicemail')) return `<span class="badge badge-warning">${outcome}</span>`;
+  if (o.includes('error') || o.includes('fail')) return `<span class="badge badge-error">${outcome}</span>`;
+  if (o.includes('callback') || o.includes('interested')) return `<span class="badge badge-info">${outcome}</span>`;
+  return `<span class="badge badge-muted">${outcome}</span>`;
+}
+
+function statusBadge(status) {
+  if (!status) return '';
+  const s = status.toLowerCase();
+  if (s === 'active' || s === 'running') return `<span class="badge badge-success">${status}</span>`;
+  if (s === 'paused') return `<span class="badge badge-warning">${status}</span>`;
+  if (s === 'draft' || s === 'pending') return `<span class="badge badge-info">${status}</span>`;
+  if (s === 'completed') return `<span class="badge badge-default">${status}</span>`;
+  if (s === 'cancelled' || s === 'canceled') return `<span class="badge badge-error">${status}</span>`;
+  return `<span class="badge badge-muted">${status}</span>`;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ===== SIDEBAR / TABS =====
+function toggleSidebar() {
+  const s = document.getElementById('sidebar');
+  const o = document.getElementById('sidebarOverlay');
+  s.classList.toggle('open');
+  o.classList.toggle('show');
+}
+
+function loadTab(tabName) {
+  currentTab = tabName;
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const section = document.getElementById(`tab-${tabName}`);
+  const navItem = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
+  if (section) section.classList.add('active');
+  if (navItem) navItem.classList.add('active');
+  // Close mobile sidebar
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('show');
+  // Stop live log polling if leaving that tab
+  if (tabName !== 'live-logs' && liveLogsInterval) {
+    clearInterval(liveLogsInterval);
+    liveLogsInterval = null;
+  }
+  // Load tab data
+  switch (tabName) {
+    case 'dashboard': loadDashboard(); break;
+    case 'single-call': loadProfilesDropdown('scProfile'); break;
+    case 'campaigns': loadCampaigns(); loadProfilesDropdown('campProfile'); break;
+    case 'ai-prompt': loadPrompt(); break;
+    case 'appointments': loadAppointments(); break;
+    case 'call-logs': callLogsPage = 1; loadCallLogs(); break;
+    case 'crm': loadCRM(); break;
+    case 'agent-profiles': loadProfiles(); break;
+    case 'settings': loadSettings(); break;
+    case 'live-logs': loadLiveLogs(); startLiveLogsPoll(); break;
+  }
+}
+
+// ===== DASHBOARD =====
+async function loadDashboard() {
+  try {
+    const data = await apiFetch('/api/stats');
+    document.getElementById('statTotalCalls').textContent = data.total_calls ?? 0;
+    document.getElementById('statBooked').textContent = data.booked ?? 0;
+    const rate = data.total_calls > 0 ? ((data.booked / data.total_calls) * 100).toFixed(1) : '0.0';
+    document.getElementById('statBookingRate').textContent = (data.booking_rate ?? rate) + '%';
+    document.getElementById('statAvgDuration').textContent = formatDuration(data.avg_duration ?? 0);
+    renderCharts(data);
+  } catch {
+    // Populate with placeholder data for demo
+    document.getElementById('statTotalCalls').textContent = '0';
+    document.getElementById('statBooked').textContent = '0';
+    document.getElementById('statBookingRate').textContent = '0%';
+    document.getElementById('statAvgDuration').textContent = '0s';
+    renderCharts({});
+  }
+}
+
+function renderCharts(data) {
+  const chartOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8', font: { family: 'Inter' } } } },
+    scales: {
+      x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+      y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(255,255,255,0.04)' } }
+    }
+  };
+  // Timeline
+  const tLabels = (data.timeline_labels || data.calls_by_date || []).length > 0
+    ? (data.timeline_labels || Object.keys(data.calls_by_date || {}))
+    : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const tData = (data.timeline_data || Object.values(data.calls_by_date || {})).length > 0
+    ? (data.timeline_data || Object.values(data.calls_by_date || {}))
+    : [0,0,0,0,0,0,0];
+  if (timelineChart) timelineChart.destroy();
+  timelineChart = new Chart(document.getElementById('chartTimeline'), {
+    type: 'line',
+    data: {
+      labels: tLabels,
+      datasets: [{
+        label: 'Calls',
+        data: tData,
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,0.1)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#3b82f6',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 4,
+        pointHoverRadius: 6
+      }]
+    },
+    options: chartOpts
+  });
+  // Outcomes doughnut
+  const oLabels = data.outcome_labels || Object.keys(data.outcomes || {});
+  const oData = data.outcome_data || Object.values(data.outcomes || {});
+  const doughnutLabels = oLabels.length > 0 ? oLabels : ['Booked','No Answer','Callback','Declined'];
+  const doughnutData = oData.length > 0 ? oData : [0,0,0,0];
+  if (outcomesChart) outcomesChart.destroy();
+  outcomesChart = new Chart(document.getElementById('chartOutcomes'), {
+    type: 'doughnut',
+    data: {
+      labels: doughnutLabels,
+      datasets: [{
+        data: doughnutData,
+        backgroundColor: ['#22c55e','#f59e0b','#06b6d4','#ef4444','#8b5cf6','#64748b'],
+        borderColor: 'transparent',
+        borderWidth: 0,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#94a3b8', font: { family: 'Inter' }, padding: 16, usePointStyle: true } }
+      }
+    }
+  });
+}
+
+// ===== SINGLE CALL =====
+async function dispatchSingleCall() {
+  const phone = document.getElementById('scPhone').value.trim();
+  if (!phone) return showToast('Phone number is required', 'error');
+  const btn = document.getElementById('scDialBtn');
+  const txt = document.getElementById('scDialText');
+  const spin = document.getElementById('scDialSpinner');
+  btn.disabled = true; txt.style.display = 'none'; spin.style.display = 'inline-block';
+  try {
+    const body = {
+      phone_number: phone,
+      lead_name: document.getElementById('scLead').value.trim(),
+      business_name: document.getElementById('scBusiness').value.trim(),
+      service_type: document.getElementById('scService').value.trim(),
+      system_prompt: document.getElementById('scPrompt').value.trim() || undefined,
+      agent_profile_id: document.getElementById('scProfile').value || undefined
+    };
+    await apiFetch('/api/dispatch', { method: 'POST', body: JSON.stringify(body) });
+    showToast('Call dispatched successfully!', 'success');
+  } catch { /* handled in apiFetch */ }
+  btn.disabled = false; txt.style.display = 'inline'; spin.style.display = 'none';
+}
+
+// ===== BATCH CALL =====
+function handleBatchFile(input) {
+  if (input.files && input.files[0]) {
+    batchFileRef = input.files[0];
+    document.getElementById('batchFileName').innerHTML = `📎 <strong>${escapeHtml(batchFileRef.name)}</strong> (${(batchFileRef.size / 1024).toFixed(1)} KB)`;
+  }
+}
+// Drag & Drop
+(function() {
+  const drop = document.getElementById('batchDrop');
+  if (!drop) return;
+  ['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('dragover'); }));
+  drop.addEventListener('drop', ev => {
+    const file = ev.dataTransfer.files[0];
+    if (file) { batchFileRef = file; document.getElementById('batchFileName').innerHTML = `📎 <strong>${escapeHtml(file.name)}</strong> (${(file.size/1024).toFixed(1)} KB)`; }
+  });
+})();
+
+async function dispatchBatchCall() {
+  if (!batchFileRef) return showToast('Please select a CSV file', 'error');
+  const fd = new FormData();
+  fd.append('file', batchFileRef);
+  fd.append('delay', document.getElementById('batchDelay').value || '5');
+  try {
+    const resp = await fetch('/api/batch', { method: 'POST', body: fd });
+    if (!resp.ok) throw new Error(await resp.text());
+    const data = await resp.json();
+    showToast('Batch dispatch started!', 'success');
+    let html = '<div class="table-wrapper" style="margin-top:16px"><table><thead><tr><th>Phone</th><th>Lead</th><th>Status</th></tr></thead><tbody>';
+    const results = data.results || data.dispatched || data || [];
+    if (Array.isArray(results)) {
+      results.forEach(r => {
+        html += `<tr><td>${escapeHtml(r.phone_number || r.phone || '')}</td><td>${escapeHtml(r.lead_name || r.name || '')}</td><td>${statusBadge(r.status || 'queued')}</td></tr>`;
+      });
+    }
+    html += '</tbody></table></div>';
+    document.getElementById('batchResults').innerHTML = html;
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+// ===== CAMPAIGNS =====
+async function loadCampaigns() {
+  try {
+    const data = await apiFetch('/api/campaigns');
+    const campaigns = Array.isArray(data) ? data : (data.campaigns || []);
+    const tbody = document.getElementById('campaignsTableBody');
+    if (campaigns.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">No campaigns yet. Create one to get started!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = campaigns.map(c => `
+      <tr>
+        <td><strong>${escapeHtml(c.name)}</strong></td>
+        <td>${statusBadge(c.status || 'draft')}</td>
+        <td>${escapeHtml(c.schedule_type || '—')} ${c.schedule_time ? 'at ' + c.schedule_time : ''}</td>
+        <td>${c.contacts_count ?? (c.contacts ? c.contacts.length : '—')}</td>
+        <td>${formatDate(c.last_run || c.updated_at)}</td>
+        <td>
+          <div class="btn-group">
+            <button class="btn btn-success btn-sm" onclick="runCampaign('${c.id}')">▶ Run</button>
+            <button class="btn btn-warning btn-sm" onclick="pauseCampaign('${c.id}')">⏸ Pause</button>
+            <button class="btn btn-secondary btn-sm" onclick="resumeCampaign('${c.id}')">⏯ Resume</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCampaign('${c.id}')">🗑</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch {
+    document.getElementById('campaignsTableBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">Failed to load campaigns</td></tr>';
+  }
+}
+
+function showCampaignModal(edit = null) {
+  document.getElementById('campaignModalTitle').textContent = edit ? 'Edit Campaign' : 'Create Campaign';
+  document.getElementById('campEditId').value = edit ? edit.id : '';
+  document.getElementById('campName').value = edit ? edit.name : '';
+  document.getElementById('campScheduleType').value = edit ? (edit.schedule_type || 'once') : 'once';
+  document.getElementById('campScheduleTime').value = edit ? (edit.schedule_time || '09:00') : '09:00';
+  document.getElementById('campDelay').value = edit ? (edit.delay || 5) : 5;
+  document.getElementById('campContacts').value = edit && edit.contacts ? JSON.stringify(edit.contacts, null, 2) : '';
+  document.getElementById('campPrompt').value = edit ? (edit.system_prompt || '') : '';
+  document.getElementById('campaignModal').classList.add('show');
+}
+
+function hideCampaignModal() {
+  document.getElementById('campaignModal').classList.remove('show');
+}
+
+async function saveCampaign() {
+  const id = document.getElementById('campEditId').value;
+  let contacts;
+  try {
+    const raw = document.getElementById('campContacts').value.trim();
+    contacts = raw ? JSON.parse(raw) : [];
+  } catch { return showToast('Invalid JSON in contacts field', 'error'); }
+  const body = {
+    name: document.getElementById('campName').value.trim(),
+    schedule_type: document.getElementById('campScheduleType').value,
+    schedule_time: document.getElementById('campScheduleTime').value,
+    delay: parseInt(document.getElementById('campDelay').value) || 5,
+    contacts: contacts,
+    system_prompt: document.getElementById('campPrompt').value.trim() || undefined,
+    agent_profile_id: document.getElementById('campProfile').value || undefined
+  };
+  if (!body.name) return showToast('Campaign name is required', 'error');
+  try {
+    if (id) {
+      await apiFetch(`/api/campaigns/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    } else {
+      await apiFetch('/api/campaigns', { method: 'POST', body: JSON.stringify(body) });
+    }
+    showToast('Campaign saved!', 'success');
+    hideCampaignModal();
+    loadCampaigns();
+  } catch {}
+}
+
+async function runCampaign(id) {
+  try { await apiFetch(`/api/campaigns/${id}/run`, { method: 'POST' }); showToast('Campaign started!', 'success'); loadCampaigns(); } catch {}
+}
+async function pauseCampaign(id) {
+  try { await apiFetch(`/api/campaigns/${id}/pause`, { method: 'POST' }); showToast('Campaign paused', 'info'); loadCampaigns(); } catch {}
+}
+async function resumeCampaign(id) {
+  try { await apiFetch(`/api/campaigns/${id}/resume`, { method: 'POST' }); showToast('Campaign resumed', 'success'); loadCampaigns(); } catch {}
+}
+async function deleteCampaign(id) {
+  if (!confirm('Delete this campaign?')) return;
+  try { await apiFetch(`/api/campaigns/${id}`, { method: 'DELETE' }); showToast('Campaign deleted', 'info'); loadCampaigns(); } catch {}
+}
+
+// ===== AI PROMPT =====
+async function loadPrompt() {
+  try {
+    const data = await apiFetch('/api/prompt');
+    document.getElementById('promptEditor').value = data.prompt || data.system_prompt || (typeof data === 'string' ? data : '');
+  } catch {}
+}
+
+async function savePrompt() {
+  const prompt = document.getElementById('promptEditor').value.trim();
+  if (!prompt) return showToast('Prompt cannot be empty', 'error');
+  try {
+    await apiFetch('/api/prompt', { method: 'POST', body: JSON.stringify({ prompt }) });
+    showToast('Prompt saved successfully!', 'success');
+  } catch {}
+}
+
+// ===== APPOINTMENTS =====
+async function loadAppointments() {
+  const dateVal = document.getElementById('apptDateFilter').value;
+  const url = dateVal ? `/api/appointments?date=${dateVal}` : '/api/appointments';
+  try {
+    const data = await apiFetch(url);
+    const appts = Array.isArray(data) ? data : (data.appointments || []);
+    const tbody = document.getElementById('apptTableBody');
+    if (appts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted)">No appointments found</td></tr>';
+      return;
+    }
+    tbody.innerHTML = appts.map(a => `
+      <tr>
+        <td>${escapeHtml(a.lead_name || a.name || '—')}</td>
+        <td>${escapeHtml(a.phone_number || a.phone || '—')}</td>
+        <td>${a.date || formatDate(a.start_time || a.datetime).split(',')[0] || '—'}</td>
+        <td>${a.time || (a.start_time ? new Date(a.start_time).toLocaleTimeString() : '—')}</td>
+        <td>${escapeHtml(a.service_type || a.service || '—')}</td>
+        <td>${statusBadge(a.status || 'booked')}</td>
+        <td>${(a.status || '').toLowerCase() === 'booked' || (a.status || '').toLowerCase() === 'confirmed' ? `<button class="btn btn-danger btn-sm" onclick="cancelAppointment('${a.id}')">Cancel</button>` : '—'}</td>
+      </tr>
+    `).join('');
+  } catch {
+    document.getElementById('apptTableBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted)">Failed to load appointments</td></tr>';
+  }
+}
+
+async function cancelAppointment(id) {
+  if (!confirm('Cancel this appointment?')) return;
+  try {
+    await apiFetch(`/api/appointments/${id}/cancel`, { method: 'POST' });
+    showToast('Appointment cancelled', 'info');
+    loadAppointments();
+  } catch {}
+}
+
+// ===== CALL LOGS =====
+async function loadCallLogs() {
+  try {
+    const data = await apiFetch(`/api/calls?page=${callLogsPage}&limit=${callLogsLimit}`);
+    const calls = Array.isArray(data) ? data : (data.calls || data.items || []);
+    const total = data.total || calls.length;
+    const tbody = document.getElementById('callLogsTableBody');
+    if (calls.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text-muted)">No call logs yet</td></tr>';
+      document.getElementById('callLogsPagination').innerHTML = '';
+      return;
+    }
+    tbody.innerHTML = calls.map(c => `
+      <tr>
+        <td>${escapeHtml(c.phone_number || c.phone || '—')}</td>
+        <td>${escapeHtml(c.lead_name || '—')}</td>
+        <td>${outcomeBadge(c.outcome)}</td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(c.reason || '')}">${escapeHtml(c.reason || '—')}</td>
+        <td>${formatDuration(c.duration)}</td>
+        <td style="white-space:nowrap">${formatDate(c.created_at || c.timestamp)}</td>
+        <td>${c.recording_url ? `<a href="${c.recording_url}" target="_blank" style="color:var(--accent-blue);text-decoration:none">🔊 Play</a>` : '—'}</td>
+        <td>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input class="form-input" style="padding:6px 10px;font-size:0.8rem;min-width:120px" value="${escapeHtml(c.notes || '')}" id="note-${c.id}" placeholder="Add note…">
+            <button class="btn btn-secondary btn-sm" onclick="saveCallNote('${c.id}')">💾</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+    // Pagination
+    const totalPages = Math.ceil(total / callLogsLimit) || 1;
+    document.getElementById('callLogsPagination').innerHTML = `
+      <button class="btn btn-secondary btn-sm" ${callLogsPage <= 1 ? 'disabled' : ''} onclick="callLogsPage--;loadCallLogs()">← Prev</button>
+      <span class="page-info">Page ${callLogsPage} of ${totalPages}</span>
+      <button class="btn btn-secondary btn-sm" ${callLogsPage >= totalPages ? 'disabled' : ''} onclick="callLogsPage++;loadCallLogs()">Next →</button>
+    `;
+  } catch {
+    document.getElementById('callLogsTableBody').innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text-muted)">Failed to load call logs</td></tr>';
+  }
+}
+
+async function saveCallNote(id) {
+  const note = document.getElementById(`note-${id}`).value;
+  try {
+    await apiFetch(`/api/calls/${id}/notes`, { method: 'PUT', body: JSON.stringify({ notes: note }) });
+    showToast('Note saved', 'success');
+  } catch {}
+}
+
+// ===== CRM =====
+async function loadCRM() {
+  try {
+    const data = await apiFetch('/api/contacts');
+    const contacts = Array.isArray(data) ? data : (data.contacts || []);
+    const tbody = document.getElementById('crmTableBody');
+    if (contacts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">No contacts yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = contacts.map(c => {
+      const phone = c.phone_number || c.phone || '';
+      return `
+      <tr>
+        <td>${escapeHtml(phone)}</td>
+        <td>${escapeHtml(c.lead_name || c.name || '—')}</td>
+        <td>${c.total_calls ?? c.call_count ?? '—'}</td>
+        <td>${c.booked_count ?? c.booked ?? '—'}</td>
+        <td>${outcomeBadge(c.last_outcome)}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="toggleCRMExpand(this, '${encodeURIComponent(phone)}')">🔍 Expand</button></td>
+      </tr>
+      <tr class="crm-detail-row" id="crm-row-${encodeURIComponent(phone)}" style="display:none">
+        <td colspan="6" class="crm-expand" id="crm-detail-${encodeURIComponent(phone)}">Loading…</td>
+      </tr>
+    `;
+    }).join('');
+  } catch {
+    document.getElementById('crmTableBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">Failed to load contacts</td></tr>';
+  }
+}
+
+async function toggleCRMExpand(btn, encodedPhone) {
+  const row = document.getElementById(`crm-row-${encodedPhone}`);
+  const detail = document.getElementById(`crm-detail-${encodedPhone}`);
+  const phone = decodeURIComponent(encodedPhone);
+  if (row.style.display === 'none') {
+    row.style.display = '';
+    btn.textContent = '🔽 Collapse';
+    // Load history and memory
+    let historyHtml = '', memoryHtml = '';
+    try {
+      const hist = await apiFetch(`/api/contacts/${encodeURIComponent(phone)}/history`);
+      const calls = Array.isArray(hist) ? hist : (hist.history || hist.calls || []);
+      if (calls.length > 0) {
+        historyHtml = '<h4 style="margin:12px 0 8px;color:var(--text-primary)">📞 Call History</h4><div class="table-wrapper"><table><thead><tr><th>Date</th><th>Outcome</th><th>Duration</th><th>Reason</th></tr></thead><tbody>';
+        calls.forEach(c => {
+          historyHtml += `<tr><td>${formatDate(c.created_at || c.timestamp)}</td><td>${outcomeBadge(c.outcome)}</td><td>${formatDuration(c.duration)}</td><td>${escapeHtml(c.reason || '—')}</td></tr>`;
+        });
+        historyHtml += '</tbody></table></div>';
+      } else { historyHtml = '<p style="color:var(--text-muted);margin:8px 0">No call history</p>'; }
+    } catch { historyHtml = '<p style="color:var(--text-muted)">Error loading history</p>'; }
+    try {
+      const mem = await apiFetch(`/api/contacts/${encodeURIComponent(phone)}/memory`);
+      const notes = Array.isArray(mem) ? mem : (mem.memory || mem.notes || []);
+      memoryHtml = '<h4 style="margin:16px 0 8px;color:var(--text-primary)">🧠 Memory Notes</h4>';
+      if (notes.length > 0) {
+        notes.forEach(n => {
+          memoryHtml += `<div style="padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:6px;font-size:0.85rem;color:var(--text-secondary)">${escapeHtml(typeof n === 'string' ? n : (n.note || n.content || JSON.stringify(n)))}</div>`;
+        });
+      } else { memoryHtml += '<p style="color:var(--text-muted)">No memory notes</p>'; }
+    } catch { memoryHtml += '<p style="color:var(--text-muted)">Error loading memory</p>'; }
+    memoryHtml += `
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <input class="form-input" id="memNote-${encodedPhone}" placeholder="Add a memory note…" style="flex:1;padding:8px 12px;font-size:0.85rem">
+        <button class="btn btn-primary btn-sm" onclick="addMemoryNote('${encodedPhone}')">Add</button>
+      </div>
+    `;
+    detail.innerHTML = historyHtml + memoryHtml;
+  } else {
+    row.style.display = 'none';
+    btn.textContent = '🔍 Expand';
+  }
+}
+
+async function addMemoryNote(encodedPhone) {
+  const phone = decodeURIComponent(encodedPhone);
+  const note = document.getElementById(`memNote-${encodedPhone}`).value.trim();
+  if (!note) return showToast('Enter a note', 'error');
+  try {
+    await apiFetch(`/api/contacts/${encodeURIComponent(phone)}/memory`, { method: 'POST', body: JSON.stringify({ note }) });
+    showToast('Memory note added', 'success');
+    document.getElementById(`memNote-${encodedPhone}`).value = '';
+    // Reload the expand
+    const btn = document.querySelector(`#crm-row-${encodedPhone}`).previousElementSibling.querySelector('button');
+    document.getElementById(`crm-row-${encodedPhone}`).style.display = 'none';
+    toggleCRMExpand(btn, encodedPhone);
+  } catch {}
+}
+
+// ===== AGENT PROFILES =====
+async function loadProfiles() {
+  try {
+    const data = await apiFetch('/api/profiles');
+    profilesCache = Array.isArray(data) ? data : (data.profiles || []);
+    const grid = document.getElementById('profilesGrid');
+    if (profilesCache.length === 0) {
+      grid.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);grid-column:1/-1">No profiles yet. Create one to get started!</div>';
+      return;
+    }
+    grid.innerHTML = profilesCache.map(p => `
+      <div class="glass-card" style="position:relative">
+        ${p.is_default ? '<span class="badge badge-success" style="position:absolute;top:16px;right:16px">⭐ Default</span>' : ''}
+        <h3 style="font-size:1.1rem;margin-bottom:8px">${escapeHtml(p.name)}</h3>
+        <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+          <span class="badge badge-default">🎙️ ${escapeHtml(p.voice || 'Puck')}</span>
+          <span class="badge badge-info">🧠 ${escapeHtml(p.model || 'default')}</span>
+          <span class="badge badge-muted">🔧 ${(p.enabled_tools || p.tools || []).length} tools</span>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:16px;max-height:60px;overflow:hidden">${escapeHtml((p.system_prompt || '').substring(0, 120))}${(p.system_prompt || '').length > 120 ? '…' : ''}</p>
+        <div class="btn-group">
+          <button class="btn btn-secondary btn-sm" onclick="editProfile('${p.id}')">✏️ Edit</button>
+          ${!p.is_default ? `<button class="btn btn-success btn-sm" onclick="setDefaultProfile('${p.id}')">⭐ Set Default</button>` : ''}
+          <button class="btn btn-danger btn-sm" onclick="deleteProfile('${p.id}')">🗑</button>
+        </div>
+      </div>
+    `).join('');
+  } catch {
+    document.getElementById('profilesGrid').innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);grid-column:1/-1">Failed to load profiles</div>';
+  }
+}
+
+async function loadProfilesDropdown(selectId) {
+  try {
+    const data = await apiFetch('/api/profiles');
+    profilesCache = Array.isArray(data) ? data : (data.profiles || []);
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = '<option value="">Default Profile</option>' +
+      profilesCache.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${p.is_default ? ' ⭐' : ''}</option>`).join('');
+  } catch {}
+}
+
+function showProfileModal(edit = null) {
+  document.getElementById('profileModalTitle').textContent = edit ? 'Edit Agent Profile' : 'Create Agent Profile';
+  document.getElementById('profEditId').value = edit ? edit.id : '';
+  document.getElementById('profName').value = edit ? edit.name : '';
+  document.getElementById('profVoice').value = edit ? (edit.voice || 'Puck') : 'Puck';
+  document.getElementById('profModel').value = edit ? (edit.model || 'gemini-2.0-flash-live') : 'gemini-2.0-flash-live';
+  document.getElementById('profPrompt').value = edit ? (edit.system_prompt || '') : '';
+  document.getElementById('profDefault').checked = edit ? !!edit.is_default : false;
+  // Set tools
+  const tools = edit ? (edit.enabled_tools || edit.tools || []) : ['check_availability', 'book_appointment', 'end_call'];
+  document.querySelectorAll('#profToolsGrid input[type="checkbox"]').forEach(cb => {
+    cb.checked = tools.includes(cb.value);
+  });
+  document.getElementById('profileModal').classList.add('show');
+}
+
+function hideProfileModal() {
+  document.getElementById('profileModal').classList.remove('show');
+}
+
+function editProfile(id) {
+  const prof = profilesCache.find(p => p.id === id || p.id === parseInt(id));
+  if (prof) showProfileModal(prof);
+}
+
+async function saveProfile() {
+  const id = document.getElementById('profEditId').value;
+  const enabledTools = [];
+  document.querySelectorAll('#profToolsGrid input[type="checkbox"]:checked').forEach(cb => enabledTools.push(cb.value));
+  const body = {
+    name: document.getElementById('profName').value.trim(),
+    voice: document.getElementById('profVoice').value,
+    model: document.getElementById('profModel').value.trim(),
+    system_prompt: document.getElementById('profPrompt').value.trim(),
+    enabled_tools: enabledTools,
+    is_default: document.getElementById('profDefault').checked
+  };
+  if (!body.name) return showToast('Profile name is required', 'error');
+  try {
+    if (id) {
+      await apiFetch(`/api/profiles/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    } else {
+      await apiFetch('/api/profiles', { method: 'POST', body: JSON.stringify(body) });
+    }
+    showToast('Profile saved!', 'success');
+    hideProfileModal();
+    loadProfiles();
+  } catch {}
+}
+
+async function setDefaultProfile(id) {
+  try {
+    await apiFetch(`/api/profiles/${id}/default`, { method: 'POST' });
+    showToast('Default profile updated', 'success');
+    loadProfiles();
+  } catch {}
+}
+
+async function deleteProfile(id) {
+  if (!confirm('Delete this profile?')) return;
+  try {
+    await apiFetch(`/api/profiles/${id}`, { method: 'DELETE' });
+    showToast('Profile deleted', 'info');
+    loadProfiles();
+  } catch {}
+}
+
+// ===== SETTINGS =====
+const settingsGroups = {
+  'LiveKit': [
+    { key: 'LIVEKIT_URL', label: 'LiveKit URL', sensitive: false },
+    { key: 'LIVEKIT_API_KEY', label: 'API Key', sensitive: true },
+    { key: 'LIVEKIT_API_SECRET', label: 'API Secret', sensitive: true }
+  ],
+  'Gemini': [
+    { key: 'GOOGLE_API_KEY', label: 'Google API Key', sensitive: true }
+  ],
+  'Vobiz / SIP': [
+    { key: 'SIP_TRUNK_ID', label: 'SIP Trunk ID', sensitive: false },
+    { key: 'SIP_FROM_NUMBER', label: 'From Number', sensitive: false },
+    { key: 'SIP_DISPATCH_RULE_ID', label: 'Dispatch Rule ID', sensitive: false }
+  ],
+  'Supabase': [
+    { key: 'SUPABASE_URL', label: 'Supabase URL', sensitive: false },
+    { key: 'SUPABASE_KEY', label: 'Supabase Key', sensitive: true }
+  ],
+  'Twilio': [
+    { key: 'TWILIO_ACCOUNT_SID', label: 'Account SID', sensitive: true },
+    { key: 'TWILIO_AUTH_TOKEN', label: 'Auth Token', sensitive: true },
+    { key: 'TWILIO_FROM_NUMBER', label: 'From Number', sensitive: false }
+  ],
+  'S3 / Storage': [
+    { key: 'S3_ENDPOINT', label: 'Endpoint', sensitive: false },
+    { key: 'S3_ACCESS_KEY', label: 'Access Key', sensitive: true },
+    { key: 'S3_SECRET_KEY', label: 'Secret Key', sensitive: true },
+    { key: 'S3_BUCKET', label: 'Bucket', sensitive: false }
+  ],
+  'Cal.com': [
+    { key: 'CALCOM_API_KEY', label: 'API Key', sensitive: true },
+    { key: 'CALCOM_EVENT_TYPE_ID', label: 'Event Type ID', sensitive: false }
+  ]
+};
+const groupIcons = { 'LiveKit': '🎙️', 'Gemini': '🧠', 'Vobiz / SIP': '📡', 'Supabase': '🗄️', 'Twilio': '💬', 'S3 / Storage': '☁️', 'Cal.com': '📅' };
+
+async function loadSettings() {
+  let current = {};
+  try { current = await apiFetch('/api/settings'); } catch {}
+  const container = document.getElementById('settingsContainer');
+  let html = '';
+  for (const [group, fields] of Object.entries(settingsGroups)) {
+    html += `<div class="settings-group"><div class="settings-group-title">${groupIcons[group] || '⚙️'} ${group}</div>`;
+    fields.forEach(f => {
+      const val = current[f.key] || '';
+      const configured = !!val;
+      html += `
+        <div class="setting-row">
+          <label>${f.label}</label>
+          <input class="form-input" id="setting-${f.key}" type="${f.sensitive ? 'password' : 'text'}" value="${escapeHtml(val)}" placeholder="${f.sensitive ? '••••••••' : 'Not configured'}">
+          ${f.sensitive ? `<span class="badge setting-badge ${configured ? 'badge-success' : 'badge-error'}">${configured ? '✓ Configured' : '✗ Not Set'}</span>` : ''}
+        </div>`;
+    });
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
+async function saveSettings() {
+  const payload = {};
+  for (const fields of Object.values(settingsGroups)) {
+    fields.forEach(f => {
+      const val = document.getElementById(`setting-${f.key}`).value.trim();
+      if (val) payload[f.key] = val;
+    });
+  }
+  try {
+    await apiFetch('/api/settings', { method: 'POST', body: JSON.stringify(payload) });
+    showToast('Settings saved successfully!', 'success');
+    loadSettings();
+  } catch {}
+}
+
+// ===== LIVE LOGS =====
+async function loadLiveLogs() {
+  const level = document.getElementById('logLevelFilter').value;
+  const source = document.getElementById('logSourceFilter').value.trim();
+  let url = '/api/logs?limit=200';
+  if (level) url += `&level=${level}`;
+  if (source) url += `&source=${encodeURIComponent(source)}`;
+  try {
+    const data = await apiFetch(url);
+    const logs = Array.isArray(data) ? data : (data.logs || []);
+    const container = document.getElementById('liveLogsContainer');
+    if (logs.length === 0) {
+      container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted)">No logs found</div>';
+      return;
+    }
+    container.innerHTML = logs.map(l => {
+      const lvl = (l.level || 'info').toLowerCase();
+      let lvlBadge = '<span class="badge badge-info">INFO</span>';
+      if (lvl === 'warning' || lvl === 'warn') lvlBadge = '<span class="badge badge-warning">WARN</span>';
+      if (lvl === 'error') lvlBadge = '<span class="badge badge-error">ERROR</span>';
+      return `
+        <div class="log-entry">
+          <span class="log-time">${formatDate(l.timestamp || l.created_at)}</span>
+          ${lvlBadge}
+          <span class="log-source">${escapeHtml(l.source || '—')}</span>
+          <span class="log-message">${escapeHtml(l.message || l.msg || '')}</span>
+        </div>
+      `;
+    }).join('');
+  } catch {
+    document.getElementById('liveLogsContainer').innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted)">Failed to load logs</div>';
+  }
+}
+
+function startLiveLogsPoll() {
+  if (liveLogsInterval) clearInterval(liveLogsInterval);
+  liveLogsInterval = setInterval(() => {
+    if (currentTab === 'live-logs') loadLiveLogs();
+    else { clearInterval(liveLogsInterval); liveLogsInterval = null; }
+  }, 5000);
+}
+
+async function clearLogs() {
+  if (!confirm('Clear all logs?')) return;
+  try {
+    await apiFetch('/api/logs', { method: 'DELETE' });
+    showToast('Logs cleared', 'info');
+    loadLiveLogs();
+  } catch {}
+}
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', () => {
+  loadTab('dashboard');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# ── Never include secrets or dev files in the Docker image ──
+.env
+.env.*
+!.env.example
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+*.log
+
+# Git
+.git/
+.gitignore
+
+# Docs (not needed in image)
+README.md
+transfer_call.md
+*.md
